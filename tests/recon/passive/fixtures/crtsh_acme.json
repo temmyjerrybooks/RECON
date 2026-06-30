@@ -1,0 +1,34 @@
+[
+  {
+    "id": 11111111,
+    "common_name": "api.acme.com",
+    "name_value": "api.acme.com",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R3",
+    "not_before": "2026-05-01T00:00:00",
+    "not_after": "2026-08-01T00:00:00"
+  },
+  {
+    "id": 22222222,
+    "common_name": "*.acme.com",
+    "name_value": "*.acme.com\nacme.com",
+    "issuer_name": "C=US, O=DigiCert Inc, CN=DigiCert TLS RSA",
+    "not_before": "2026-04-15T00:00:00",
+    "not_after": "2027-04-15T00:00:00"
+  },
+  {
+    "id": 33333333,
+    "common_name": "shop.acme.com",
+    "name_value": "shop.acme.com\nwww.shop.acme.com\nAPI.ACME.COM",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R3",
+    "not_before": "2026-06-10T00:00:00",
+    "not_after": "2026-09-10T00:00:00"
+  },
+  {
+    "id": 44444444,
+    "common_name": "mail.acme.com",
+    "name_value": "mail.acme.com\nadmin@acme.com\ncdn.partner-cdn.net",
+    "issuer_name": "C=US, O=Let's Encrypt, CN=R3",
+    "not_before": "2026-06-12T00:00:00",
+    "not_after": "2026-09-12T00:00:00"
+  }
+]

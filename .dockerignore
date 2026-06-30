@@ -1,0 +1,21 @@
+# Keep the API build context small + fast (less CPU/IO on the shared box).
+.git
+.gitignore
+**/__pycache__/
+**/*.pyc
+.venv*/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+# Frontend source + deps are not needed in the API image (portal ships as built
+# static via the proxy).
+portal/
+deploy/portal_dist/
+deploy/certs/
+# Local artifacts / secrets
+*.dump
+*.manifest.json
+.env
+.env.*
+acme_report.md
+*.png

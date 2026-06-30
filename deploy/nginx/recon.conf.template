@@ -1,0 +1,43 @@
+# Recon portal reverse proxy (TLS) — SESSION-AUTH build.
+#
+# The proxy injects NOTHING: authentication is the HttpOnly session cookie the API
+# sets at /api/auth/login. The SPA ships with no baked token; unauthenticated
+# requests get 401 and the app shows the real login screen. Any inbound
+# Authorization header is stripped, so the dev bearer-token path (dev-only in the
+# API anyway) can never be reached through the proxy.
+#
+# One vhost, three listen ports (8443/8444/8445) so existing SSH-tunnel bindings
+# keep working — every port now serves the same login-protected portal.
+server_tokens off;
+
+server {
+    listen 8443 ssl;
+    listen 8444 ssl;
+    listen 8445 ssl;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /etc/nginx/certs/recon.crt;
+    ssl_certificate_key /etc/nginx/certs/recon.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location /api/ {
+        # Session-cookie auth only. Inject no credential; strip any inbound
+        # Authorization so the dev bearer path is unreachable via the proxy.
+        proxy_set_header Authorization "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_pass http://recon-api:8000;
+    }
+
+    location / { try_files $uri $uri/ /index.html; }
+}

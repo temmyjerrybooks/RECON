@@ -1,0 +1,12 @@
+# Runtime dependencies (pinned). Passive plane + API + workers.
+# §4 tech stack. Active-plane external CLI tools (subfinder, nuclei, nmap, ...)
+# are NOT Python deps — they are invoked as subprocesses on the active plane.
+asyncpg==0.30.0
+fastapi==0.115.6
+pydantic==2.10.4
+pydantic-settings==2.7.1
+uvicorn[standard]==0.34.0
+httpx==0.28.1
+arq==0.26.3
+redis==5.2.1
+python-dateutil==2.9.0.post0

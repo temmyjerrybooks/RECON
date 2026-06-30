@@ -1,0 +1,15 @@
+{
+  "program": "Program Name",
+  "target_host": "host.example.com",
+  "vuln_type": "Short Vulnerability Title",
+  "severity": "medium",
+  "captured_at": "2026-01-01",
+  "shell_user": "researcher",
+  "shell_host": "recon",
+  "cwd": "~/engagements/example",
+  "language": "json",
+  "note": "",
+  "command": "curl -sk 'https://host.example.com/endpoint' \\\n  -H 'Header: value'",
+  "response_status": "HTTP/1.1 200 OK",
+  "response_body": "{\"example\":\"replace with the real captured response\"}"
+}

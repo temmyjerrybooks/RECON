@@ -1,0 +1,138 @@
+# Recon stack — passive plane + portal, for the Oracle box that also runs the
+# protected crypto bot. Project name is pinned to "recon" so `docker compose -p
+# recon down` always targets ONLY this stack.
+#
+# SAFETY (vs the incumbent bot):
+#  * Resource fences (STEP 2): every service caps cpus + mem_limit, and runs at
+#    cpu_shares < 1024 (the bot's default weight) so the bot ALWAYS wins CPU
+#    contention. Stack total ≈ 1.0 CPU / ≈3.0 GB — far under the box, huge bot margin.
+#  * Isolation (STEP 3): own bridge network (recon_net), own Postgres + own named
+#    volume (recon_postgres_data). NO mount references /opt/proscalp-ai-trader.
+#  * Ports (STEP 4): ONLY the proxy publishes, and ONLY on 127.0.0.1 (8443/8444) —
+#    reachable solely via SSH tunnel, never the public internet. pg/redis/api are
+#    network-internal (no host ports).
+#  * Disk (STEP 4): json-file logs capped (10m x3 per service); pg_dumps go offsite,
+#    not to local disk.
+name: recon
+
+networks:
+  recon_net:
+    name: recon_net
+    driver: bridge
+
+volumes:
+  recon_postgres_data:
+    name: recon_postgres_data        # distinct from the bot's proscalp-ai-trader_postgres_data
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  recon-postgres:
+    image: postgres:16-alpine
+    container_name: recon-postgres
+    networks: [recon_net]
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${RECON_PG_SUPERPASS}
+      POSTGRES_DB: recon
+    volumes:
+      - recon_postgres_data:/var/lib/postgresql/data
+    # Localhost-only port for the active-plane agent's SSH tunnel (cross-plane link).
+    # 127.0.0.1 only — never public; the VPS reaches it via `ssh -L` to this host.
+    # 5544 (not 5432) to avoid colliding with the bot's Postgres.
+    ports:
+      - "127.0.0.1:5544:5432"
+    cpus: 0.35
+    cpu_shares: 512
+    mem_limit: 1024m
+    mem_reservation: 256m
+    pids_limit: 256
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d recon"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    logging: *logging
+
+  recon-redis:
+    image: redis:7-alpine
+    container_name: recon-redis
+    networks: [recon_net]
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    cpus: 0.05
+    cpu_shares: 256
+    mem_limit: 256m
+    pids_limit: 100
+    restart: unless-stopped
+    logging: *logging
+
+  recon-api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    image: recon-api:local
+    container_name: recon-api
+    networks: [recon_net]
+    environment:
+      RECON_DATABASE_URL: ${RECON_API_DATABASE_URL}     # least-priv recon_api login role
+      RECON_DB_APP_ROLE: recon_app
+      RECON_ENVIRONMENT: ${RECON_ENVIRONMENT:-production}
+      RECON_RATE_LIMIT_ENABLED: "true"
+      RECON_RATE_LIMIT_PER_MINUTE: "240"
+      RECON_RATE_LIMIT_BURST: "60"
+    depends_on:
+      recon-postgres: { condition: service_healthy }
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    cpus: 0.30
+    cpu_shares: 512
+    mem_limit: 1024m
+    mem_reservation: 256m
+    pids_limit: 256
+    restart: unless-stopped
+    logging: *logging
+
+  recon-scheduler:
+    image: recon-api:local
+    container_name: recon-scheduler
+    networks: [recon_net]
+    environment:
+      RECON_DATABASE_URL: ${RECON_API_DATABASE_URL}
+      RECON_DB_APP_ROLE: recon_app
+      RECON_REDIS_HOST: recon-redis
+      RECON_ENVIRONMENT: ${RECON_ENVIRONMENT:-production}
+    depends_on:
+      recon-redis: { condition: service_started }
+      recon-postgres: { condition: service_healthy }
+    # arq worker (low concurrency). Scheduled job: nightly offsite backup cron.
+    command: ["arq", "workers.settings.WorkerSettings"]
+    cpus: 0.15
+    cpu_shares: 256          # lowest weight — background work yields to everything
+    mem_limit: 512m
+    pids_limit: 128
+    restart: unless-stopped
+    logging: *logging
+
+  recon-proxy:
+    image: nginx:1.27-alpine
+    container_name: recon-proxy
+    networks: [recon_net]
+    depends_on: [recon-api]
+    ports:
+      - "127.0.0.1:8443:8443"   # portal — localhost only (SSH tunnel / temp Cloudflare quick tunnel)
+      - "127.0.0.1:8444:8444"   # same login-protected portal (kept for existing tunnel bindings)
+      - "127.0.0.1:8445:8445"   # same login-protected portal
+    # Session-auth build: the proxy injects NO tokens — authentication is the
+    # HttpOnly session cookie set by /api/auth/login. (No environment block needed.)
+    volumes:
+      - ./nginx/recon.conf.template:/etc/nginx/templates/recon.conf.template:ro
+      - ./portal_dist:/usr/share/nginx/html:ro
+      - ./certs:/etc/nginx/certs:ro
+    cpus: 0.15
+    cpu_shares: 512
+    mem_limit: 192m
+    pids_limit: 100
+    restart: unless-stopped
+    logging: *logging

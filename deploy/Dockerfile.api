@@ -1,0 +1,22 @@
+# Recon API / worker image. Slim, wheels-only install (low CPU on the host during
+# build — important on a box shared with a latency-sensitive trading bot).
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# Install deps first (cached layer). Wheels exist for all of these on linux/amd64,
+# so this is download+unpack, not compilation.
+COPY requirements.txt ./
+RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt
+
+# App code (portal/, tests/, node_modules, .venv, .git excluded via .dockerignore).
+COPY . .
+
+# Run as a non-root user — the API holds client vuln data; least privilege in-container.
+RUN useradd --create-home --uid 10001 recon && chown -R recon:recon /app
+USER recon
+
+EXPOSE 8000
+CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]

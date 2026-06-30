@@ -1,0 +1,38 @@
+# Secrets — never commit a filled-in env file (use .env.example as the template).
+.env
+.env.*
+!.env.example
+
+# Local backup artifacts / restores (these contain client data — crown jewels).
+*.dump
+*.sql.gz
+backups/
+*.manifest.json
+
+# Generated evidence/report artifacts (often contain client target data).
+PoC_Images/
+reports/
+acme_report.md
+acme_report.pdf
+triage_view.png
+tools/poc_evidence/findings/*.json
+!tools/poc_evidence/findings/_TEMPLATE.json
+
+# Local assistant/tooling state.
+.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv*/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node / portal
+node_modules/
+portal/dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db

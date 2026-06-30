@@ -1,0 +1,7 @@
+[Unit]
+Description=Recon active-plane idle guard (inert when not hunting; optional poweroff)
+After=postgresql.service network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/recon-active/idle-guard.sh
