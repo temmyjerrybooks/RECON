@@ -1,0 +1,20 @@
+[Unit]
+Description=Recon active-plane Oracle job bridge agent
+Documentation=file:/opt/recon-active/deploy/active/README.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+ConditionPathExists=/opt/recon-active/scripts/active_agent.py
+ConditionPathExists=/opt/recon-active/.active.env
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/recon-active
+Environment=RECON_ACTIVE_HOME=/opt/recon-active
+ExecStart=/usr/bin/env bash /opt/recon-active/deploy/active/active-agent-runner.sh
+Restart=always
+RestartSec=10
+StartLimitIntervalSec=300
+StartLimitBurst=6
+
+[Install]
+WantedBy=multi-user.target

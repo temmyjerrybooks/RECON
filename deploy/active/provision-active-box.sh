@@ -86,13 +86,16 @@ install -m 0755 "$APP/deploy/active/egress-allowlist.sh" "$APP/egress-allowlist.
 
 echo "== [7/7] idle guard (inert when not hunting; poweroff OFF by default) =="
 install -m 0755 "$APP/deploy/active/idle-guard.sh" "$APP/idle-guard.sh"
+install -m 0755 "$APP/deploy/active/active-agent-runner.sh" "$APP/active-agent-runner.sh"
 install -m 0644 "$APP/deploy/active/systemd/recon-idle.service" /etc/systemd/system/recon-idle.service
 install -m 0644 "$APP/deploy/active/systemd/recon-idle.timer"   /etc/systemd/system/recon-idle.timer
+install -m 0644 "$APP/deploy/active/systemd/recon-active-agent.service" /etc/systemd/system/recon-active-agent.service
 # poweroff only saves money on uptime-billed hosts (e.g. TIREHIVE); on destroy-billed hosts
 # (Hetzner) leave it 0 and just destroy the box. Disarm-when-idle is a universal safety win.
 [ -f /etc/default/recon-idle ] || printf 'RECON_IDLE_POWEROFF_MIN=0\nRECON_IDLE_DISARM=1\n' > /etc/default/recon-idle
 systemctl daemon-reload
 systemctl enable --now recon-idle.timer >/dev/null 2>&1 && echo "  recon-idle.timer enabled"
+echo "  recon-active-agent.service installed but not enabled (portal job bridge is opt-in)"
 
 echo ""
 echo "ACTIVE BOX READY. Next: $APP/deploy/active/arm-and-run.sh <name> <includes-csv> ..."

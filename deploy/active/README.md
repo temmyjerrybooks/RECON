@@ -66,6 +66,37 @@ arm-and-run.sh "Acme Q3" "203.0.113.0/24,*.acme.com" "payments.acme.com" 3 "reco
 Teardown: `egress-allowlist.sh disable` and stop the box. The asset graph + immutable
 audit trail remain as the evidence record.
 
+## Optional: durable Oracle job-bridge agent
+The portal-driven workflow is separate from the manual `arm-and-run.sh` workflow:
+Oracle owns `engagement_jobs`, and Tirehive polls that queue with
+`scripts/active_agent.py`. Use the optional systemd unit when you want that bridge
+to survive SSH disconnects, process crashes, or a VPS reboot.
+
+This does **not** reduce power. It only makes the existing queued-job path more
+durable and observable through `journalctl`. The agent still runs the same gated
+pipeline: scope/RoE checks first, then target contact only for authorized targets.
+
+Install/update on Tirehive:
+```bash
+cd /opt/recon-active
+cp deploy/active/systemd/recon-active-agent.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now recon-active-agent.service
+systemctl status recon-active-agent.service
+journalctl -u recon-active-agent.service -f
+```
+
+Configuration:
+- `/opt/recon-active/.active.env` must contain `RECON_DATABASE_URL`.
+- `RECON_ORG_ID` and `RECON_ENGAGEMENT_ID` may be set in `.active.env`.
+- If those two are absent, `deploy/active/active-agent-runner.sh` reads the current
+  values from `/opt/recon-active/.cc_org` and `/opt/recon-active/.cc_eng`.
+
+Disable without touching the manual runner:
+```bash
+systemctl disable --now recon-active-agent.service
+```
+
 ## Gate proof (self-owned, no third-party contact)
 `scripts/active_recon_live.py` is the proof: scope = this box's loopback only.
 - `127.0.0.1` (authorized) → real nmap runs, open services become assets, audited.
