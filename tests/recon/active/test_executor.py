@@ -1,5 +1,5 @@
 """FixtureExecutor records invocations (argv AND stdin) and returns canned output."""
-from recon.active import CommandResult, FixtureExecutor
+from recon.active import CommandResult, FixtureExecutor, SubprocessExecutor
 
 
 async def test_records_argv_and_stdin_and_returns_canned_stdout():
@@ -24,3 +24,11 @@ async def test_responder_may_return_full_command_result():
     ex = FixtureExecutor(lambda argv, stdin: CommandResult(argv, returncode=2, stdout="", stderr="boom"))
     res = await ex.run(["x"])
     assert res.returncode == 2 and not res.ok and res.stderr == "boom"
+
+
+async def test_subprocess_executor_missing_binary_fails_closed():
+    ex = SubprocessExecutor()
+    res = await ex.run(["definitely-not-a-real-recon-tool-xyz"])
+    assert res.returncode == 127
+    assert not res.ok
+    assert "tool not found" in res.stderr

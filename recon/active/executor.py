@@ -52,12 +52,22 @@ class SubprocessExecutor(Executor):
         self, argv: list[str], *, timeout: Optional[float] = None, stdin: Optional[str] = None
     ) -> CommandResult:
         start = time.monotonic()
-        proc = await asyncio.create_subprocess_exec(
-            *argv,
-            stdin=asyncio.subprocess.PIPE if stdin is not None else None,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *argv,
+                stdin=asyncio.subprocess.PIPE if stdin is not None else None,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+        except FileNotFoundError as exc:
+            duration_ms = int((time.monotonic() - start) * 1000)
+            return CommandResult(
+                argv=list(argv),
+                returncode=127,
+                stdout="",
+                stderr=f"tool not found: {argv[0]}",
+                duration_ms=duration_ms,
+            )
         timed_out = False
         try:
             out, err = await asyncio.wait_for(
