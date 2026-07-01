@@ -6,6 +6,11 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
 
+# The scheduler image also runs offsite backups, which shell out to pg_dump.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client \
+    && rm -rf /var/lib/apt/lists/*
+
 # Install deps first (cached layer). Wheels exist for all of these on linux/amd64,
 # so this is download+unpack, not compilation.
 COPY requirements.txt ./
